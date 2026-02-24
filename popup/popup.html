@@ -25,6 +25,15 @@
   <button class="button full needs-connection" id="save-whole-page-button" data-i18n="save_whole_page">Save whole page</button>
   <button class="button full needs-connection" id="save-link-with-note-button" data-i18n="save_link_with_note">Save link with a note</button>
   <button class="button full needs-connection" id="save-tabs-button" data-i18n="save_tabs">Save window's tabs as a list</button>
+  <button class="button full needs-connection" id="paste-clipboard-button" data-i18n="paste_to_trilium">Paste to Trilium</button>
+
+  <div id="paste-clipboard-wrapper" style="display: none;">
+    <textarea id="paste-clipboard-textarea" rows="10" style="width: 100%; resize: vertical;"></textarea>
+    <div style="display: flex; margin-top: 10px;">
+      <button type="submit" class="button wide" id="paste-clipboard-save-button" data-i18n="save">Save</button>
+      <button type="submit" class="button wide" id="paste-clipboard-cancel-button" data-i18n="cancel">Cancel</button>
+    </div>
+  </div>
 
   <div id="save-link-with-note-wrapper">
     <textarea id="save-link-with-note-textarea" rows="5"></textarea>

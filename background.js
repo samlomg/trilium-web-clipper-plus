@@ -18,21 +18,22 @@ async function ensureI18nInitialized() {
 
 // Keyboard shortcuts
 chrome.commands.onCommand.addListener(async function (command) {
-    if (command == "saveSelection") {
-        await saveSelection();
-    } else if (command == "saveWholePage") {
-        await saveWholePage();
-    } else if (command == "saveTabs") {
-        await saveTabs();
-    } else if (command == "saveCroppedScreenshot") {
-        const activeTab = await getActiveTab();
+	if (command == "saveSelection") {
+		await saveSelection();
+	} else if (command == "saveWholePage") {
+		await saveWholePage();
+	} else if (command == "saveTabs") {
+		await saveTabs();
+	} else if (command == "saveCroppedScreenshot") {
+		const activeTab = await getActiveTab();
 
-        await saveCroppedScreenshot(activeTab.url);
-    } else {
-        console.log("Unrecognized command", command);
-    }
+		await saveCroppedScreenshot(activeTab.url);
+	} else if (command == "pasteClipboard") {
+		await pasteFromClipboard();
+	} else {
+		console.log("Unrecognized command", command);
+	}
 });
-
 async function cropImage(newArea, dataUrl) {
 	// Use offscreen document for DOM operations in service worker
 	try {
@@ -166,6 +167,12 @@ async function createContextMenus() {
 			id: "trilium-save-image",
 			title: t("save_image_context"),
 			contexts: ["image"]
+		});
+
+		browser.contextMenus.create({
+			id: "trilium-paste-clipboard",
+			title: t("paste_clipboard_context"),
+			contexts: ["page"]
 		});
 
 		console.log("Context menus created successfully");
@@ -411,6 +418,23 @@ async function saveLinkWithNote(title, content) {
 	return true;
 }
 
+async function saveClipboardContent(title, content) {
+	const resp = await getTriliumServerFacade().callService('POST', 'notes', {
+		title: title || 'Clipboard Note',
+		content: content,
+		clipType: 'note'
+	});
+
+	if (!resp) {
+		return false;
+	}
+
+	await ensureI18nInitialized();
+	toast(t("clipboard_saved"), resp.noteId);
+
+	return true;
+}
+
 async function getTabsPayload(tabs) {
 	let content = '<ul>';
 	tabs.forEach(tab => {
@@ -454,6 +478,104 @@ async function saveTabs() {
 
 	await ensureI18nInitialized();
 	toast(t("tabs_saved"), resp.noteId, tabIds);
+}
+
+// Helper functions for clipboard processing (reused from popup.js logic)
+function generateTitleFromContent(content) {
+	const trimmed = content.trim();
+	if (!trimmed) return '';
+
+	// Try to find the first sentence (ending with .!?)
+	const sentenceMatch = /^(.*?[.!?]\s)/.exec(trimmed);
+	if (sentenceMatch) {
+		let title = sentenceMatch[0].trim();
+		// Remove trailing punctuation
+		title = title.replace(/[.!?]$/, '').trim();
+		return title;
+	}
+
+	// If no sentence found, use first 50 characters or first line
+	const firstLineMatch = /^(.*?)(\n|$)/.exec(trimmed);
+	if (firstLineMatch) {
+		const firstLine = firstLineMatch[0].trim();
+		if (firstLine.length <= 50) {
+			return firstLine;
+		}
+		return firstLine.substring(0, 47) + '...';
+	}
+
+	return trimmed.substring(0, 47) + '...';
+}
+
+function isHtmlContent(content) {
+	// More accurate HTML detection - check for common HTML tags
+	const htmlTagPattern = /<(?:p|div|span|a|h[1-6]|strong|em|b|i|u|ul|ol|li|br|img|table|tr|td|th|blockquote|code|pre)(?:\s[^>]*)?(?:\/?)>/i;
+	return htmlTagPattern.test(content);
+}
+
+function escapeHtml(string) {
+	return string
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#039;");
+}
+
+function formatContent(content) {
+	if (isHtmlContent(content)) {
+		// Content is already HTML, return as is
+		return content;
+	}
+	// Plain text - convert newlines to paragraphs
+	const escaped = escapeHtml(content);
+	return '<p>' + escaped.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '</p><p>') + '</p>';
+}
+
+async function pasteFromClipboard() {
+	try {
+		// Check if Clipboard API is available
+		if (!navigator.clipboard || !navigator.clipboard.readText) {
+			await ensureI18nInitialized();
+			toast(t("clipboard_api_not_available"));
+			return;
+		}
+
+		// Try to read clipboard
+		const clipboardText = await navigator.clipboard.readText();
+
+		if (!clipboardText || !clipboardText.trim()) {
+			await ensureI18nInitialized();
+			toast(t("clipboard_empty"));
+			return;
+		}
+
+		// Generate title and format content
+		const title = generateTitleFromContent(clipboardText);
+		const content = formatContent(clipboardText);
+
+		// Save to Trilium
+		const result = await saveClipboardContent(title, content);
+
+		if (result) {
+			await ensureI18nInitialized();
+			toast(t("clipboard_saved"));
+		}
+	} catch (err) {
+		console.error("Failed to paste from clipboard:", err);
+		console.error("Error name:", err.name);
+		console.error("Error message:", err.message);
+
+		await ensureI18nInitialized();
+
+		if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+			toast(t("clipboard_permission_denied"));
+		} else if (err.name === 'NotFoundError') {
+			toast(t("clipboard_empty"));
+		} else {
+			toast(t("clipboard_read_failed") + ": " + err.message);
+		}
+	}
 }
 
 browser.contextMenus.onClicked.addListener(async function(info) {
@@ -508,6 +630,9 @@ browser.contextMenus.onClicked.addListener(async function(info) {
 		}
 		else if (info.menuItemId === 'trilium-save-page') {
 			await saveWholePage();
+		}
+		else if (info.menuItemId === 'trilium-paste-clipboard') {
+			await pasteFromClipboard();
 		}
 		else {
 			console.log("Unrecognized menuItemId", info.menuItemId);
@@ -609,6 +734,10 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
 			}
 			else if (request.name === 'save-tabs') {
 				const result = await saveTabs();
+				sendResponse({success: true, result: result});
+			}
+			else if (request.name === 'save-clipboard') {
+				const result = await saveClipboardContent(request.title, request.content);
 				sendResponse({success: true, result: result});
 			}
 			else if (request.name === 'trigger-trilium-search') {

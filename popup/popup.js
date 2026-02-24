@@ -14,6 +14,7 @@ const $saveCroppedScreenShotButton = $("#save-cropped-screenshot-button");
 const $saveWholeScreenShotButton = $("#save-whole-screenshot-button");
 const $saveWholePageButton = $("#save-whole-page-button");
 const $saveTabsButton = $("#save-tabs-button");
+const $pasteClipboardButton = $("#paste-clipboard-button");
 
 $showOptionsButton.on("click", () => browser.runtime.openOptionsPage());
 
@@ -33,9 +34,49 @@ $saveWholePageButton.on("click", () => sendMessage({name: 'save-whole-page'}));
 
 $saveTabsButton.on("click", () => sendMessage({name: 'save-tabs'}));
 
+$pasteClipboardButton.on("click", async () => {
+    try {
+        // Check if Clipboard API is available
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+            alert(t("clipboard_read_failed") + ": Clipboard API not available in this browser");
+            return;
+        }
+
+        // Try to read clipboard with user gesture
+        const clipboardText = await navigator.clipboard.readText();
+        
+        if (!clipboardText) {
+            alert(t("clipboard_empty"));
+            return;
+        }
+
+        $("#paste-clipboard-textarea").val(clipboardText);
+        $("#paste-clipboard-wrapper").show();
+        $("#paste-clipboard-textarea")[0].focus();
+        updatePasteClipboardSaveButton();
+    } catch (err) {
+        console.error("Failed to read clipboard:", err);
+        console.error("Error name:", err.name);
+        console.error("Error message:", err.message);
+        
+        if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+            alert(t("clipboard_permission_denied") + "\n\n" + 
+                  t("clipboard_permission_denied_detail") || 
+                  "Please click 'Paste' in the browser's permission prompt.");
+        } else if (err.name === 'NotFoundError') {
+            alert(t("clipboard_empty"));
+        } else {
+            alert(t("clipboard_read_failed") + ": " + err.message + 
+                  "\n\nError type: " + err.name);
+        }
+    }
+});
+
 const $saveLinkWithNoteWrapper = $("#save-link-with-note-wrapper");
 const $textNote = $("#save-link-with-note-textarea");
 const $keepTitle = $("#keep-title-checkbox");
+const $pasteClipboardWrapper = $("#paste-clipboard-wrapper");
+const $pasteClipboardTextarea = $("#paste-clipboard-textarea");
 
 $textNote.on('keypress', function (event) {
     if ((event.which === 10 || event.which === 13) && event.ctrlKey) {
@@ -45,6 +86,24 @@ $textNote.on('keypress', function (event) {
 
     return true;
 });
+
+$pasteClipboardTextarea.on('input', function() {
+    updatePasteClipboardSaveButton();
+});
+
+$pasteClipboardTextarea.on('keypress', function (event) {
+    if ((event.which === 10 || event.which === 13) && event.ctrlKey) {
+        saveClipboardContent();
+        return false;
+    }
+
+    return true;
+});
+
+function updatePasteClipboardSaveButton() {
+    const hasContent = $pasteClipboardTextarea.val().trim().length > 0;
+    $("#paste-clipboard-save-button").prop('disabled', !hasContent);
+}
 
 $("#save-link-with-note-button").on("click", () => {
     $saveLinkWithNoteWrapper.show();
@@ -96,6 +155,79 @@ async function saveLinkWithNote() {
 }
 
 $("#save-button").on("click", saveLinkWithNote);
+
+// Paste clipboard functionality
+async function generateTitleFromContent(content) {
+    const trimmed = content.trim();
+    if (!trimmed) return '';
+
+    // Try to find the first sentence (ending with .!?)
+    const sentenceMatch = /^(.*?[.!?]\s)/.exec(trimmed);
+    if (sentenceMatch) {
+        let title = sentenceMatch[0].trim();
+        // Remove trailing punctuation
+        title = title.replace(/[.!?]$/, '').trim();
+        return title;
+    }
+
+    // If no sentence found, use first 50 characters or first line
+    const firstLineMatch = /^(.*?)(\n|$)/.exec(trimmed);
+    if (firstLineMatch) {
+        const firstLine = firstLineMatch[0].trim();
+        if (firstLine.length <= 50) {
+            return firstLine;
+        }
+        return firstLine.substring(0, 47) + '...';
+    }
+
+    return trimmed.substring(0, 47) + '...';
+}
+
+function isHtmlContent(content) {
+    // More accurate HTML detection - check for common HTML tags
+    // Matches common HTML tags like <p>, <div>, <span>, <a>, <strong>, <em>, etc.
+    // Also matches self-closing tags like <br/>, <img />, etc.
+    const htmlTagPattern = /<(?:p|div|span|a|h[1-6]|strong|em|b|i|u|ul|ol|li|br|img|table|tr|td|th|blockquote|code|pre)(?:\s[^>]*)?(?:\/?)>/i;
+    return htmlTagPattern.test(content);
+}
+
+function formatContent(content) {
+    if (isHtmlContent(content)) {
+        // Content is already HTML, return as is
+        return content;
+    }
+    // Plain text - convert newlines to paragraphs
+    const escaped = escapeHtml(content);
+    return '<p>' + escaped.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '</p><p>') + '</p>';
+}
+
+async function saveClipboardContent() {
+    const clipboardText = $pasteClipboardTextarea.val().trim();
+
+    if (!clipboardText) {
+        alert(t("clipboard_empty"));
+        return;
+    }
+
+    const title = await generateTitleFromContent(clipboardText);
+    const content = formatContent(clipboardText);
+
+    const result = await sendMessage({name: 'save-clipboard', title, content});
+
+    if (result) {
+        $pasteClipboardTextarea.val('');
+        $pasteClipboardWrapper.hide();
+        window.close();
+    }
+}
+
+$("#paste-clipboard-save-button").on("click", saveClipboardContent);
+
+$("#paste-clipboard-cancel-button").on("click", () => {
+    $pasteClipboardWrapper.hide();
+    $pasteClipboardTextarea.val('');
+    updatePasteClipboardSaveButton();
+});
 
 $("#show-help-button").on("click", () => {
     window.open("https://github.com/zadam/trilium/wiki/Web-clipper", '_blank');

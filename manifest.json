@@ -18,7 +18,8 @@
     "storage",
     "contextMenus",
     "scripting",
-    "offscreen"
+    "offscreen",
+    "clipboardRead"
   ],
   "host_permissions": [
     "http://*/",
@@ -69,6 +70,12 @@
       "description": "Take a cropped screenshot of the current page",
       "suggested_key": {
         "default": "Ctrl+Shift+E"
+      }
+    },
+    "pasteClipboard": {
+      "description": "Paste clipboard content to Trilium",
+      "suggested_key": {
+        "default": "Alt+Shift+E"
       }
     }
   },
