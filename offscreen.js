@@ -17,6 +17,24 @@ chrome.runtime.onMessage.addListener((message) => {
             });
         return true; // Keep message channel open for async response
     }
+    
+    // Handle clipboard read operations
+    if (message.type === 'READ_CLIPBOARD') {
+        readClipboard()
+            .then(result => {
+                chrome.runtime.sendMessage({
+                    id: message.id,
+                    result: result
+                });
+            })
+            .catch(error => {
+                chrome.runtime.sendMessage({
+                    id: message.id,
+                    error: error.message
+                });
+            });
+        return true; // Keep message channel open for async response
+    }
 });
 
 function cropImage(newArea, dataUrl) {
@@ -41,4 +59,8 @@ function cropImage(newArea, dataUrl) {
 
         img.src = dataUrl;
     });
+}
+
+function readClipboard() {
+    return navigator.clipboard.readText();
 }

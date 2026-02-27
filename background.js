@@ -485,25 +485,39 @@ function generateTitleFromContent(content) {
 	const trimmed = content.trim();
 	if (!trimmed) return '';
 
-	// Try to find the first sentence (ending with .!?)
-	const sentenceMatch = /^(.*?[.!?]\s)/.exec(trimmed);
-	if (sentenceMatch) {
-		let title = sentenceMatch[0].trim();
-		// Remove trailing punctuation
-		title = title.replace(/[.!?]$/, '').trim();
+	// Try to extract first 3 words (supports Chinese and English)
+	const words = trimmed.split(/[\s，。！？、；：""''（）【】\[\]{}，。！？、；：""''（）【】\[\]{}]+/);
+	
+	// Filter out empty strings and punctuation-only words
+	const validWords = words.filter(word => {
+		return word.length > 0 && /[\u4e00-\u9fa5a-zA-Z0-9]/.test(word);
+	});
+
+	// Use first 3 words, or fewer if not available
+	const wordCount = Math.min(3, validWords.length);
+	if (wordCount > 0) {
+		let title = validWords.slice(0, wordCount).join('');
+		
+		// Limit title length to 50 characters
+		if (title.length > 50) {
+			title = title.substring(0, 47) + '...';
+		}
+		
 		return title;
 	}
 
-	// If no sentence found, use first 50 characters or first line
-	const firstLineMatch = /^(.*?)(\n|$)/.exec(trimmed);
-	if (firstLineMatch) {
-		const firstLine = firstLineMatch[0].trim();
-		if (firstLine.length <= 50) {
-			return firstLine;
+	// Fallback: use first sentence (limited to 50 chars)
+	const sentenceMatch = /^(.*?[.!?]\s)/.exec(trimmed);
+	if (sentenceMatch) {
+		let title = sentenceMatch[0].trim();
+		title = title.replace(/[.!?]$/, '').trim();
+		if (title.length > 50) {
+			title = title.substring(0, 47) + '...';
 		}
-		return firstLine.substring(0, 47) + '...';
+		return title;
 	}
 
+	// Fallback: use first 50 characters
 	return trimmed.substring(0, 47) + '...';
 }
 
@@ -534,15 +548,10 @@ function formatContent(content) {
 
 async function pasteFromClipboard() {
 	try {
-		// Check if Clipboard API is available
-		if (!navigator.clipboard || !navigator.clipboard.readText) {
-			await ensureI18nInitialized();
-			toast(t("clipboard_api_not_available"));
-			return;
-		}
-
-		// Try to read clipboard
-		const clipboardText = await navigator.clipboard.readText();
+		// Request clipboard content from active tab's content script
+		const clipboardText = await sendMessageToActiveTab({
+			name: 'read-clipboard'
+		});
 
 		if (!clipboardText || !clipboardText.trim()) {
 			await ensureI18nInitialized();

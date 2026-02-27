@@ -314,6 +314,9 @@ async function prepareMessageResponse(message) {
 	else if (message.name === 'get-device-pixel-ratio') {
 		return window.devicePixelRatio || 1;
 	}
+	else if (message.name === 'read-clipboard') {
+		return navigator.clipboard.readText();
+	}
 	else if (message.name === "trilium-save-page") {
 		try {
 			console.log("Starting to save page...");
