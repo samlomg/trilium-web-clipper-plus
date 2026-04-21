@@ -45,19 +45,19 @@ function getReadableDocument() {
 function getDocumentDates() {
 	var dates = {
 		publishedDate: null,
-		modifiedDate: null,  
+		modifiedDate: null,
 	};
-	
+
 	const articlePublishedTime = document.querySelector("meta[property='article:published_time']");
 	if (articlePublishedTime && articlePublishedTime.getAttribute('content')) {
 		dates.publishedDate = new Date(articlePublishedTime.getAttribute('content'));
 	}
-	
+
 	const articleModifiedTime = document.querySelector("meta[property='article:modified_time']");
 	if (articleModifiedTime && articleModifiedTime.getAttribute('content')) {
 		dates.modifiedDate = new Date(articleModifiedTime.getAttribute('content'));
 	}
-	
+
 	// TODO: if we didn't get dates from meta, then try to get them from JSON-LD
 
 	return dates;
@@ -304,7 +304,7 @@ async function prepareMessageResponse(message) {
 			title: pageTitle(),
 			content: container.innerHTML,
 			images: images,
-			pageUrl: getPageLocationOrigin() + location.pathname + location.search + location.hash
+            url: getPageLocationOrigin() + location.pathname + location.search + location.hash
 		};
 
 	}

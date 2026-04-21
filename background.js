@@ -127,6 +127,7 @@ async function createContextMenus() {
 		// Remove all existing context menus first to prevent duplicates
 		await browser.contextMenus.removeAll();
 
+        // 选中右键
 		browser.contextMenus.create({
 			id: "trilium-save-selection",
 			title: t("save_selection_context"),
@@ -308,7 +309,7 @@ async function getImagePayloadFromSrc(src, pageUrl) {
 		title: activeTab.title,
 		content: `<img src="${image.imageId}">`,
 		images: [image],
-		pageUrl: pageUrl
+        url: pageUrl
 	};
 }
 
@@ -419,10 +420,11 @@ async function saveLinkWithNote(title, content) {
 }
 
 async function saveClipboardContent(title, content) {
-	const resp = await getTriliumServerFacade().callService('POST', 'notes', {
-		title: title || 'Clipboard Note',
+    const activeTab = await getActiveTab();
+	const resp = await getTriliumServerFacade().callService('POST', 'clippings', {
+		title: activeTab.title + title || 'Clipboard Note',
 		content: content,
-		clipType: 'note'
+        url:activeTab.url
 	});
 
 	if (!resp) {
@@ -487,7 +489,7 @@ function generateTitleFromContent(content) {
 
 	// Try to extract first 3 words (supports Chinese and English)
 	const words = trimmed.split(/[\s，。！？、；：""''（）【】\[\]{}，。！？、；：""''（）【】\[\]{}]+/);
-	
+
 	// Filter out empty strings and punctuation-only words
 	const validWords = words.filter(word => {
 		return word.length > 0 && /[\u4e00-\u9fa5a-zA-Z0-9]/.test(word);
@@ -497,12 +499,12 @@ function generateTitleFromContent(content) {
 	const wordCount = Math.min(3, validWords.length);
 	if (wordCount > 0) {
 		let title = validWords.slice(0, wordCount).join('');
-		
+
 		// Limit title length to 50 characters
 		if (title.length > 50) {
 			title = title.substring(0, 47) + '...';
 		}
-		
+
 		return title;
 	}
 
@@ -559,8 +561,13 @@ async function pasteFromClipboard() {
 			return;
 		}
 
-		// Generate title and format content
-		const title = generateTitleFromContent(clipboardText);
+		// Generate auto-incremental title like s1, s2, s3...
+		const { clipboardCount } = await browser.storage.local.get("clipboardCount");
+		let count = clipboardCount || 0;
+		count += 1;
+		const title = "s" + count;
+		await browser.storage.local.set({ clipboardCount: count });
+
 		const content = formatContent(clipboardText);
 
 		// Save to Trilium
@@ -786,9 +793,9 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         .split('\n')
         .map(s => s.trim())
         .filter(Boolean);
-      
+
       if (patterns.length === 0) return;
-      
+
       for (let p of patterns) {
         const regex = new RegExp('^' + p.replace(/\*/g, '.*') + '$');
         if (regex.test(tab.url)) {

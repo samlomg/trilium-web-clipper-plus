@@ -209,7 +209,13 @@ async function saveClipboardContent() {
         return;
     }
 
-    const title = await generateTitleFromContent(clipboardText);
+    // Generate auto-incremental title like s1, s2, s3...
+    const { clipboardCount } = await browser.storage.local.get("clipboardCount");
+    let count = clipboardCount || 0;
+    count += 1;
+    const title = "s" + count;
+    await browser.storage.local.set({ clipboardCount: count });
+    
     const content = formatContent(clipboardText);
 
     const result = await sendMessage({name: 'save-clipboard', title, content});

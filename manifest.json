@@ -47,7 +47,7 @@
       ]
     }
   ],
-  "background": {
+"background": {
     "service_worker": "background.js"
   },
   "options_ui": {
