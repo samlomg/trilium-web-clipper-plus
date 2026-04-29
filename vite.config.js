@@ -14,9 +14,31 @@ export default defineConfig({
         background: path.resolve(__dirname, 'src/background/index.js')
       },
       output: {
-        entryFileNames: '[name].js',
+        entryFileNames: (chunkInfo) => {
+          const facadeModuleId = chunkInfo.facadeModuleId || '';
+          if (facadeModuleId.includes('popup')) {
+            return 'popup.js';
+          } else if (facadeModuleId.includes('options')) {
+            return 'options.js';
+          } else if (facadeModuleId.includes('content')) {
+            return 'content.js';
+          } else if (facadeModuleId.includes('background')) {
+            return 'background.js';
+          }
+          return '[name].js';
+        },
         chunkFileNames: '[name].js',
-        assetFileNames: '[name].[ext]'
+        assetFileNames: (assetInfo) => {
+          const name = assetInfo.name || '';
+          if (name.endsWith('.css')) {
+            if (name.includes('popup')) {
+              return 'popup.css';
+            } else if (name.includes('options')) {
+              return 'options.css';
+            }
+          }
+          return '[name].[ext]';
+        }
       }
     }
   },
@@ -26,3 +48,4 @@ export default defineConfig({
     globals: true
   }
 });
+

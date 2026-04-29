@@ -43,6 +43,33 @@ function copyFile(src, dest) {
   fs.copyFileSync(src, dest);
 }
 
+function moveHtmlFiles() {
+  console.log('Moving HTML files to correct locations...');
+
+  const popupHtmlSrc = path.join(distDir, 'src/popup/index.html');
+  const popupHtmlDest = path.join(distDir, 'popup.html');
+
+  const optionsHtmlSrc = path.join(distDir, 'src/options/index.html');
+  const optionsHtmlDest = path.join(distDir, 'options.html');
+
+  if (fs.existsSync(popupHtmlSrc)) {
+    fs.copyFileSync(popupHtmlSrc, popupHtmlDest);
+    console.log('✓ Moved popup.html');
+  }
+
+  if (fs.existsSync(optionsHtmlSrc)) {
+    fs.copyFileSync(optionsHtmlSrc, optionsHtmlDest);
+    console.log('✓ Moved options.html');
+  }
+
+  // Clean up src directory
+  const srcDir = path.join(distDir, 'src');
+  if (fs.existsSync(srcDir)) {
+    fs.rmSync(srcDir, { recursive: true, force: true });
+    console.log('✓ Cleaned up dist/src directory');
+  }
+}
+
 function copyAssets() {
   console.log('Copying assets to dist directory...');
 
@@ -63,6 +90,7 @@ function copyAssets() {
     }
   }
 
+  moveHtmlFiles();
   console.log('Asset copy completed!');
 }
 
