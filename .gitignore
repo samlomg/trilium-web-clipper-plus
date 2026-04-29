@@ -1,6 +1,7 @@
+node_modules/
 dist/
-.history/
-*-local.zip
+*.log
+.DS_Store
+.vscode/
 .idea/
-.opencode/
-.worktrees/
+coverage/
