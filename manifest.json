@@ -31,7 +31,7 @@
       "128": "icons/logo3_128x128.png"
     },
     "default_title": "Clipper",
-    "default_popup": "popup/popup.html"
+    "default_popup": "dist/popup.html"
   },
   "content_scripts": [
     {
@@ -39,17 +39,15 @@
         "<all_urls>"
       ],
       "js": [
-        "lib/browser-polyfill.min.js",
-        "utils.js",
-        "content.js"
+        "dist/content.js"
       ]
     }
   ],
-"background": {
-    "service_worker": "background.js"
+  "background": {
+    "service_worker": "dist/background.js"
   },
   "options_ui": {
-    "page": "options/options.html"
+    "page": "dist/options.html"
   },
   "commands": {
     "saveWholePage": {
