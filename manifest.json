@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Trilium Web Clipper Plus (dev)",
-  "version": "1.2.2",
-  "description": "Save web clippings to Trilium Notes. Forked from zadam/trilium-web-clipper, modded by Nriver.",
-  "homepage_url": "https://github.com/Nriver/trilium-web-clipper-plus",
+  "name": "Clipper",
+  "version": "1.2.3",
+  "description": "custom clipper",
+  "homepage_url": "https://github.com/samlomg",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
@@ -17,9 +17,7 @@
     "tabs",
     "storage",
     "contextMenus",
-    "scripting",
-    "offscreen",
-    "clipboardRead"
+    "scripting"
   ],
   "host_permissions": [
     "http://*/",
@@ -32,7 +30,7 @@
       "48": "icons/logo3_48x48.png",
       "128": "icons/logo3_128x128.png"
     },
-    "default_title": "Trilium Web Clipper Plus",
+    "default_title": "Clipper",
     "default_popup": "popup/popup.html"
   },
   "content_scripts": [
@@ -41,7 +39,7 @@
         "<all_urls>"
       ],
       "js": [
-        "lib/browser-polyfill.js",
+        "lib/browser-polyfill.min.js",
         "utils.js",
         "content.js"
       ]
@@ -54,28 +52,10 @@
     "page": "options/options.html"
   },
   "commands": {
-    "saveSelection": {
-      "description": "Save the selected text into a note",
-      "suggested_key": {
-        "default": "Ctrl+Shift+S"
-      }
-    },
     "saveWholePage": {
       "description": "Save the current page",
       "suggested_key": {
         "default": "Alt+Shift+S"
-      }
-    },
-    "saveCroppedScreenshot": {
-      "description": "Take a cropped screenshot of the current page",
-      "suggested_key": {
-        "default": "Ctrl+Shift+E"
-      }
-    },
-    "pasteClipboard": {
-      "description": "Paste clipboard content to Trilium",
-      "suggested_key": {
-        "default": "Alt+Shift+E"
       }
     }
   },

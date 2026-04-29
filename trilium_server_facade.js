@@ -1,237 +1,232 @@
 const PROTOCOL_VERSION_MAJOR = 1;
 
 function isDevEnv() {
-	const manifest = browser.runtime.getManifest();
+    const manifest = browser.runtime.getManifest();
 
-	return manifest.name.endsWith('(dev)');
+    return manifest.name.endsWith('(dev)');
 }
 
 class TriliumServerFacade {
-	constructor() {
-		this.triggerSearchForTrilium();
+    constructor() {
+        this.triggerSearchForTrilium();
 
-		// continually scan for changes (if e.g. desktop app is started after browser)
-		setInterval(() => this.triggerSearchForTrilium(), 60 * 1000);
-	}
+        // continually scan for changes (if e.g. desktop app is started after browser)
+        setInterval(() => this.triggerSearchForTrilium(), 60 * 1000);
+    }
 
-	async sendTriliumSearchStatusToPopup() {
-		try {
-			await browser.runtime.sendMessage({
-				name: "trilium-search-status",
-				triliumSearch: this.triliumSearch
-			});
-		}
-		catch (e) {} // nothing might be listening
-	}
-	async sendTriliumSearchNoteToPopup(){
-		try{
-			await browser.runtime.sendMessage({
-				name: "trilium-previously-visited",
-				searchNote: this.triliumSearchNote
-			})
+    async sendTriliumSearchStatusToPopup() {
+        try {
+            await browser.runtime.sendMessage({
+                name: "trilium-search-status",
+                triliumSearch: this.triliumSearch
+            });
+        } catch (e) {
+        } // nothing might be listening
+    }
 
-		}
-		catch (e) {} // nothing might be listening
-	}
+    async sendTriliumSearchNoteToPopup() {
+        try {
+            await browser.runtime.sendMessage({
+                name: "trilium-previously-visited",
+                searchNote: this.triliumSearchNote
+            })
 
-	setTriliumSearchNote(st){
-		this.triliumSearchNote = st;
-		this.sendTriliumSearchNoteToPopup();
-	}
+        } catch (e) {
+        } // nothing might be listening
+    }
 
-	setTriliumSearch(ts) {
-		this.triliumSearch = ts;
+    setTriliumSearchNote(st) {
+        this.triliumSearchNote = st;
+        this.sendTriliumSearchNoteToPopup();
+    }
 
-		this.sendTriliumSearchStatusToPopup();
-	}
+    setTriliumSearch(ts) {
+        this.triliumSearch = ts;
 
-	setTriliumSearchWithVersionCheck(json, resp) {
-		const [major, minor] = json.protocolVersion
-			.split(".")
-			.map(chunk => parseInt(chunk));
+        this.sendTriliumSearchStatusToPopup();
+    }
 
-		// minor version is intended to be used to dynamically limit features provided by extension
-		// if some specific Trilium API is not supported. So far not needed.
+    setTriliumSearchWithVersionCheck(json, resp) {
+        const [major, minor] = json.protocolVersion
+            .split(".")
+            .map(chunk => parseInt(chunk));
 
-		if (major !== PROTOCOL_VERSION_MAJOR) {
-			this.setTriliumSearch({
-				status: 'version-mismatch',
-				extensionMajor: PROTOCOL_VERSION_MAJOR,
-				triliumMajor: major
-			});
-		}
-		else {
-			this.setTriliumSearch(resp);
-		}
-	}
+        // minor version is intended to be used to dynamically limit features provided by extension
+        // if some specific Trilium API is not supported. So far not needed.
 
-	async triggerSearchForTrilium() {
-		this.setTriliumSearch({ status: 'searching' });
+        if (major !== PROTOCOL_VERSION_MAJOR) {
+            this.setTriliumSearch({
+                status: 'version-mismatch',
+                extensionMajor: PROTOCOL_VERSION_MAJOR,
+                triliumMajor: major
+            });
+        } else {
+            this.setTriliumSearch(resp);
+        }
+    }
 
-		try {
-			const port = await this.getPort();
+    async triggerSearchForTrilium() {
+        this.setTriliumSearch({status: 'searching'});
 
-			console.debug('Trying port ' + port);
+        try {
+            const port = await this.getPort();
 
-			const resp = await fetch(`http://127.0.0.1:${port}/api/clipper/handshake`);
+            console.debug('Trying port ' + port);
 
-			const text = await resp.text();
+            const resp = await fetch(`http://127.0.0.1:${port}/api/clipper/handshake`);
 
-			console.log("Received response:", text);
+            const text = await resp.text();
 
-			const json = JSON.parse(text);
+            console.log("Received response:", text);
 
-			if (json.appName === 'trilium') {
-				this.setTriliumSearchWithVersionCheck(json, {
-					status: 'found-desktop',
-					port: port,
-					url: 'http://127.0.0.1:' + port
-				});
+            const json = JSON.parse(text);
 
-				return;
-			}
-		}
-		catch (error) {
-			// continue
-		}
+            if (json.appName === 'trilium') {
+                this.setTriliumSearchWithVersionCheck(json, {
+                    status: 'found-desktop',
+                    port: port,
+                    url: 'http://127.0.0.1:' + port
+                });
 
-		const {triliumServerUrl} = await browser.storage.sync.get("triliumServerUrl");
-		const {authToken} = await browser.storage.sync.get("authToken");
+                return;
+            }
+        } catch (error) {
+            // continue
+        }
 
-		if (triliumServerUrl && authToken) {
-			try {
-				const resp = await fetch(triliumServerUrl + '/api/clipper/handshake', {
-					headers: {
-						Authorization: authToken
-					}
-				});
+        const {triliumServerUrl} = await browser.storage.sync.get("triliumServerUrl");
+        const {authToken} = await browser.storage.sync.get("authToken");
 
-				const text = await resp.text();
+        if (triliumServerUrl && authToken) {
+            try {
+                const resp = await fetch(triliumServerUrl + '/api/clipper/handshake', {
+                    headers: {
+                        Authorization: authToken
+                    }
+                });
 
-				console.log("Received response:", text);
+                const text = await resp.text();
 
-				const json = JSON.parse(text);
+                console.log("Received response:", text);
 
-				if (json.appName === 'trilium') {
-					this.setTriliumSearchWithVersionCheck(json, {
-						status: 'found-server',
-						url: triliumServerUrl,
-						token: authToken
-					});
+                const json = JSON.parse(text);
 
-					return;
-				}
-			}
-			catch (e) {
-				console.log("Request to the configured server instance failed with:", e);
-			}
-		}
+                if (json.appName === 'trilium') {
+                    this.setTriliumSearchWithVersionCheck(json, {
+                        status: 'found-server',
+                        url: triliumServerUrl,
+                        token: authToken
+                    });
 
-		// if all above fails it's not found
-		this.setTriliumSearch({ status: 'not-found' });
-	}
+                    return;
+                }
+            } catch (e) {
+                console.log("Request to the configured server instance failed with:", e);
+            }
+        }
 
-	async triggerSearchNoteByUrl(noteUrl) {
-		const resp = await this.callService('GET', 'notes-by-url/' + encodeURIComponent(noteUrl))
-		let newStatus = {
-			status: 'not-found',
-			noteId: null
-		}
-		if (resp && resp.noteId) {
-			newStatus.noteId = resp.noteId;
-			newStatus.status = 'found';
-		}
-		this.setTriliumSearchNote(newStatus);
-	}
-	async waitForTriliumSearch() {
-		return new Promise((res, rej) => {
-			const checkStatus = () => {
-				if (this.triliumSearch.status === "searching") {
-					setTimeout(checkStatus, 500);
-				}
-				else if (this.triliumSearch.status === 'not-found') {
-					rej(new Error("Trilium instance has not been found."));
-				}
-				else {
-					res();
-				}
-			};
+        // if all above fails it's not found
+        this.setTriliumSearch({status: 'not-found'});
+    }
 
-			checkStatus();
-		});
-	}
+    async triggerSearchNoteByUrl(noteUrl) {
+        const resp = await this.callService('GET', 'notes-by-url/' + encodeURIComponent(noteUrl))
+        let newStatus = {
+            status: 'not-found',
+            noteId: null
+        }
+        if (resp && resp.noteId) {
+            newStatus.noteId = resp.noteId;
+            newStatus.status = 'found';
+        }
+        this.setTriliumSearchNote(newStatus);
+    }
 
-	async getPort() {
-		const {triliumDesktopPort} = await browser.storage.sync.get("triliumDesktopPort");
+    async waitForTriliumSearch() {
+        return new Promise((res, rej) => {
+            const checkStatus = () => {
+                if (this.triliumSearch.status === "searching") {
+                    setTimeout(checkStatus, 500);
+                } else if (this.triliumSearch.status === 'not-found') {
+                    rej(new Error("Trilium instance has not been found."));
+                } else {
+                    res();
+                }
+            };
 
-		if (triliumDesktopPort) {
-			return parseInt(triliumDesktopPort);
-		}
-		else {
-			return isDevEnv() ? 37740 : 37840;
-		}
-	}
+            checkStatus();
+        });
+    }
 
-	async callService(method, path, body) {
-		const fetchOptions = {
-			method: method,
-			headers: {
-				'Content-Type': 'application/json'
-			},
-		};
+    async getPort() {
+        const {triliumDesktopPort} = await browser.storage.sync.get("triliumDesktopPort");
 
-		if (body) {
-			fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
-		}
+        if (triliumDesktopPort) {
+            return parseInt(triliumDesktopPort);
+        } else {
+            return isDevEnv() ? 37740 : 37840;
+        }
+    }
 
-		try {
-			await this.waitForTriliumSearch();
+    async callService(method, path, body) {
+        const fetchOptions = {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json'
+            },
+        };
 
-			fetchOptions.headers.Authorization = this.triliumSearch.token || "";
-			fetchOptions.headers['trilium-local-now-datetime'] = this.localNowDateTime();
+        if (body) {
+            fetchOptions.body = typeof body === 'string' ? body : JSON.stringify(body);
+        }
 
-			const url = this.triliumSearch.url + "/api/clipper/" + path;
+        try {
+            await this.waitForTriliumSearch();
 
-			console.log(`Sending ${method} request to ${url}`);
+            fetchOptions.headers.Authorization = this.triliumSearch.token || "";
+            fetchOptions.headers['trilium-local-now-datetime'] = this.localNowDateTime();
 
-			const response = await fetch(url, fetchOptions);
+            const url = this.triliumSearch.url + "/api/clipper/" + path;
 
-			if (!response.ok) {
-				throw new Error(await response.text());
-			}
+            console.log(`Sending ${method} request to ${url}`);
 
-			return await response.json();
-		}
-		catch (e) {
-			console.log("Sending request to trilium failed", e);
+            const response = await fetch(url, fetchOptions);
 
-			// Load i18n for error messages
-			if (typeof initI18n !== 'undefined') {
-				try {
-					await initI18n();
-					toast(t('trilium_connection_failed'));
-				} catch (i18nError) {
-					// Fallback to English if i18n fails
-					toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
-				}
-			} else {
-				// Fallback to English if i18n is not available
-				toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
-			}
+            if (!response.ok) {
+                throw new Error(await response.text());
+            }
 
-			return null;
-		}
-	}
+            return await response.json();
+        } catch (e) {
+            console.log("Sending request to trilium failed", e);
 
-	localNowDateTime() {
-		const date = new Date();
-		const off = date.getTimezoneOffset();
-		const absoff = Math.abs(off);
-		return (new Date(date.getTime() - off * 60 * 1000).toISOString().substr(0,23).replace("T",  " ") +
-			(off > 0 ? '-' : '+') +
-			(absoff / 60).toFixed(0).padStart(2,'0') + ':' +
-			(absoff % 60).toString().padStart(2,'0'));
-	}
+            // Load i18n for error messages
+            if (typeof initI18n !== 'undefined') {
+                try {
+                    await initI18n();
+                    toast(t('trilium_connection_failed'));
+                } catch (i18nError) {
+                    // Fallback to English if i18n fails
+                    toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
+                }
+            } else {
+                // Fallback to English if i18n is not available
+                toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
+            }
+
+            return null;
+        }
+    }
+
+    localNowDateTime() {
+        const date = new Date();
+        const off = date.getTimezoneOffset();
+        const absoff = Math.abs(off);
+        return (new Date(date.getTime() - off * 60 * 1000).toISOString().substr(0, 23).replace("T", " ") +
+            (off > 0 ? '-' : '+') +
+            (absoff / 60).toFixed(0).padStart(2, '0') + ':' +
+            (absoff % 60).toString().padStart(2, '0'));
+    }
 }
 
 // In service worker context, use globalThis instead of window
