@@ -1,3 +1,5 @@
+import './lib/browser-polyfill.min.js';
+
 const PROTOCOL_VERSION_MAJOR = 1;
 
 function isDevEnv() {

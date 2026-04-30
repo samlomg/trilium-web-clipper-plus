@@ -3,6 +3,8 @@
  * Supports internationalization with browser language detection and fallback
  */
 
+import '../lib/browser-polyfill.min.js';
+
 class I18n {
     constructor() {
         this.currentLanguage = 'en';
@@ -219,15 +221,18 @@ async function changeLanguage(language) {
  * Get current language
  */
 function getCurrentLanguage() {
-    return i18nInstance ? i18nInstance.getCurrentLanguage() : 'en';
+  return i18nInstance ? i18nInstance.getCurrentLanguage() : 'en';
 }
+
+// Export for ES6 modules
+export { initI18n, t, changeLanguage, getCurrentLanguage };
 
 // Export for different environments
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { initI18n, t, changeLanguage, getCurrentLanguage };
+  module.exports = { initI18n, t, changeLanguage, getCurrentLanguage };
 } else if (typeof window !== 'undefined') {
-    window.initI18n = initI18n;
-    window.t = t;
-    window.changeLanguage = changeLanguage;
-    window.getCurrentLanguage = getCurrentLanguage;
+  window.initI18n = initI18n;
+  window.t = t;
+  window.changeLanguage = changeLanguage;
+  window.getCurrentLanguage = getCurrentLanguage;
 }

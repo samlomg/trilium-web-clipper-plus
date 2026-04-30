@@ -1,4 +1,7 @@
-importScripts('../lib/browser-polyfill.min.js', '../utils.js', '../trilium_server_facade.js', '../i18n/i18n.js');
+import '../lib/browser-polyfill.min.js';
+import { randomString, getBaseUrl, getPageLocationOrigin, absoluteUrl, pageTitle } from '../utils.js';
+import '../trilium_server_facade.js';
+import { initI18n, t } from '../i18n/i18n.js';
 
 function getTriliumServerFacade() {
   return globalThis.triliumServerFacade || window?.triliumServerFacade;
@@ -40,8 +43,11 @@ async function setDevIcon() {
 async function createContextMenus() {
   try {
     await ensureI18nInitialized();
+    
+    // Remove all existing context menus to avoid duplicates
     await browser.contextMenus.removeAll();
 
+    // Create the context menu
     browser.contextMenus.create({
       id: "trilium-save-page",
       title: t("save_page_context"),
@@ -63,9 +69,6 @@ browser.runtime.onStartup.addListener(async () => {
   await setDevIcon();
   await createContextMenus();
 });
-
-createContextMenus();
-setDevIcon();
 
 async function getActiveTab() {
   const tabs = await browser.tabs.query({
