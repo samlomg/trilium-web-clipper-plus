@@ -9,6 +9,7 @@ const sourceDir = path.join(__dirname, '..');
 const distDir = path.join(sourceDir, 'dist');
 
 const assetsToCopy = [
+  { src: 'manifest.json', dest: 'dist/manifest.json' },
   { src: 'src/lib', dest: 'dist/lib' },
   { src: 'src/i18n', dest: 'dist/i18n' },
   { src: 'icons', dest: 'dist/icons' },
