@@ -17,6 +17,14 @@ const ServerSetup = () => {
     });
   };
 
+  const handleRemoveSetup = async (e) => {
+    e.preventDefault();
+    await updateSettings({
+      triliumServerUrl: '',
+      authToken: ''
+    });
+  };
+
   return (
     <div className="mb-8">
       <h2 className="text-xl font-semibold mb-2">{t('trilium_server_instance')}</h2>
@@ -27,9 +35,9 @@ const ServerSetup = () => {
         </strong>
         <p className="mt-2">
           <span>You can also</span>{' '}
-          <a href="javascript:" className="text-blue-500">
+          <button onClick={handleRemoveSetup} className="text-blue-500 underline cursor-pointer bg-transparent border-none p-0">
             {t('remove_setup')}
-          </a>{' '}
+          </button>{' '}
           <span>{t('reconfigure')}</span>.
         </p>
       </div>
