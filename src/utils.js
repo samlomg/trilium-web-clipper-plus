@@ -1,4 +1,4 @@
-export function randomString(len) {
+function randomString(len) {
   let text = "";
   const possible = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
 
@@ -9,7 +9,7 @@ export function randomString(len) {
   return text;
 }
 
-export function getBaseUrl() {
+function getBaseUrl() {
   let output = getPageLocationOrigin() + location.pathname;
 
   if (output[output.length - 1] !== '/') {
@@ -21,11 +21,11 @@ export function getBaseUrl() {
   return output;
 }
 
-export function getPageLocationOrigin() {
+function getPageLocationOrigin() {
   return location.protocol === 'file:' ? 'file://' : location.origin;
 }
 
-export function absoluteUrl(url) {
+function absoluteUrl(url) {
   if (!url) {
     return url;
   }
@@ -44,7 +44,12 @@ export function absoluteUrl(url) {
   }
 }
 
-export function pageTitle() {
+function pageTitle() {
   const titleElements = document.getElementsByTagName("title");
   return titleElements.length ? titleElements[0].text.trim() : document.title.trim();
+}
+
+// Export for different environments
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { randomString, getBaseUrl, getPageLocationOrigin, absoluteUrl, pageTitle };
 }

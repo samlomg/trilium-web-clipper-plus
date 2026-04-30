@@ -1,7 +1,4 @@
-import '../lib/browser-polyfill.min.js';
-import { randomString, getBaseUrl, getPageLocationOrigin, absoluteUrl, pageTitle } from '../utils.js';
-import '../trilium_server_facade.js';
-import { initI18n, t } from '../i18n/i18n.js';
+importScripts('../lib/browser-polyfill.min.js', '../utils.js', '../trilium_server_facade.js', '../i18n/i18n.js');
 
 function getTriliumServerFacade() {
   return globalThis.triliumServerFacade || window?.triliumServerFacade;
