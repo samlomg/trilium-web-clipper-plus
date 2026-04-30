@@ -11,6 +11,14 @@ vi.mock('../../contexts/I18nContext', () => ({
   })
 }));
 
+vi.mock('../../contexts/SettingsContext', () => ({
+  SettingsProvider: ({ children }) => children,
+  useSettingsContext: () => ({
+    settings: { language: 'en' },
+    updateSettings: vi.fn()
+  })
+}));
+
 describe('LanguageSelector', () => {
   it('should render language selector', () => {
     render(<LanguageSelector />);
