@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useI18nContext } from '../../contexts/I18nContext';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 
@@ -8,6 +8,10 @@ const ServerSetup = () => {
   const [url, setUrl] = useState(settings.triliumServerUrl || '');
   const [password, setPassword] = useState('');
   const [totp, setTotp] = useState('');
+
+  useEffect(() => {
+    setUrl(settings.triliumServerUrl || '');
+  }, [settings.triliumServerUrl]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

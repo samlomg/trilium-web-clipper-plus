@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useI18nContext } from '../../contexts/I18nContext';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 
@@ -6,6 +6,10 @@ const AutoClipPatterns = () => {
   const { t } = useI18nContext();
   const { settings, updateSettings } = useSettingsContext();
   const [patterns, setPatterns] = useState(settings.autoClipPatterns || '');
+
+  useEffect(() => {
+    setPatterns(settings.autoClipPatterns || '');
+  }, [settings.autoClipPatterns]);
 
   const handleSave = async () => {
     await updateSettings({ autoClipPatterns: patterns });

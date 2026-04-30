@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useI18nContext } from '../../contexts/I18nContext';
 import { useSettingsContext } from '../../contexts/SettingsContext';
 
@@ -6,6 +6,10 @@ const DesktopSetup = () => {
   const { t } = useI18nContext();
   const { settings, updateSettings } = useSettingsContext();
   const [port, setPort] = useState(settings.triliumDesktopPort || '');
+
+  useEffect(() => {
+    setPort(settings.triliumDesktopPort || '');
+  }, [settings.triliumDesktopPort]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
