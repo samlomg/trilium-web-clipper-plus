@@ -1,8 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useI18nContext } from '../../contexts/I18nContext';
+import { useSettingsContext } from '../../contexts/SettingsContext';
 
 const ServerSetup = () => {
   const { t } = useI18nContext();
+  const { settings, updateSettings } = useSettingsContext();
+  const [url, setUrl] = useState(settings.triliumServerUrl || '');
+  const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await updateSettings({
+      triliumServerUrl: url,
+      authToken: password
+    });
+  };
 
   return (
     <div className="mb-8">
@@ -20,25 +33,25 @@ const ServerSetup = () => {
           <span>{t('reconfigure')}</span>.
         </p>
       </div>
-      <form className="hidden">
+      <form className="hidden" onSubmit={handleSubmit}>
         <table className="w-full">
           <tbody>
             <tr>
               <th className="text-left pr-4">{t('trilium_server_url')}</th>
               <td>
-                <input type="text" id="trilium-server-url" className="border rounded px-3 py-2 w-full" />
+                <input type="text" id="trilium-server-url" className="border rounded px-3 py-2 w-full" value={url} onChange={(e) => setUrl(e.target.value)} />
               </td>
             </tr>
             <tr>
               <th className="text-left pr-4">{t('password')}</th>
               <td>
-                <input type="password" id="trilium-server-password" className="border rounded px-3 py-2 w-full" />
+                <input type="password" id="trilium-server-password" className="border rounded px-3 py-2 w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
               </td>
             </tr>
             <tr>
               <th className="text-left pr-4">{t('totp_token')}</th>
               <td>
-                <input type="text" id="trilium-server-totp" className="border rounded px-3 py-2 w-full" placeholder={t('totp_placeholder')} />
+                <input type="text" id="trilium-server-totp" className="border rounded px-3 py-2 w-full" placeholder={t('totp_placeholder')} value={totp} onChange={(e) => setTotp(e.target.value)} />
               </td>
             </tr>
             <tr>
