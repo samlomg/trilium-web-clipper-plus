@@ -1,10 +1,20 @@
 import React from 'react';
 import { useConnectionContext } from '../../contexts/ConnectionContext';
 import { useI18nContext } from '../../contexts/I18nContext';
+import { useMessage } from '../../hooks/useMessage';
 
 const ConnectionStatus = () => {
   const { status, isConnected, port, url } = useConnectionContext();
   const { t } = useI18nContext();
+  const { sendMessage } = useMessage();
+
+  const handleCheckConnection = async () => {
+    try {
+      await sendMessage({ name: 'trigger-trilium-search' });
+    } catch (error) {
+      console.error('Failed to check connection:', error);
+    }
+  };
 
   const getStatusText = () => {
     switch (status) {
@@ -25,7 +35,17 @@ const ConnectionStatus = () => {
     }
   };
 
-  return <span id="connection-status">{getStatusText()}</span>;
+  return (
+    <span
+      id="connection-status"
+      data-testid="connection-status"
+      className="cursor-pointer hover:underline"
+      onClick={handleCheckConnection}
+      title="Click to check connection"
+    >
+      {getStatusText()}
+    </span>
+  );
 };
 
 export default ConnectionStatus;

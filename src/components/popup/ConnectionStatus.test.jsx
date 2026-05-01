@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import ConnectionStatus from './ConnectionStatus';
 
 const mockUseConnectionContext = vi.fn();
+const mockSendMessage = vi.fn();
 
 vi.mock('../../contexts/ConnectionContext', () => ({
   useConnectionContext: () => mockUseConnectionContext()
@@ -14,9 +15,16 @@ vi.mock('../../contexts/I18nContext', () => ({
   })
 }));
 
+vi.mock('../../hooks/useMessage', () => ({
+  useMessage: () => ({
+    sendMessage: mockSendMessage
+  })
+}));
+
 describe('ConnectionStatus', () => {
   beforeEach(() => {
     mockUseConnectionContext.mockReset();
+    mockSendMessage.mockReset();
   });
 
   it('should display connected status', () => {
@@ -41,5 +49,33 @@ describe('ConnectionStatus', () => {
     render(<ConnectionStatus />);
 
     expect(screen.getByText(/not_found/i)).toBeInTheDocument();
+  });
+
+  it('should trigger connection check on click', async () => {
+    mockUseConnectionContext.mockReturnValue({
+      status: 'unknown',
+      isConnected: false,
+      port: null
+    });
+
+    render(<ConnectionStatus />);
+
+    const statusElement = screen.getByTestId('connection-status');
+    fireEvent.click(statusElement);
+
+    expect(mockSendMessage).toHaveBeenCalledWith({ name: 'trigger-trilium-search' });
+  });
+
+  it('should have clickable styling', () => {
+    mockUseConnectionContext.mockReturnValue({
+      status: 'found-desktop',
+      isConnected: true,
+      port: 37740
+    });
+
+    render(<ConnectionStatus />);
+
+    const statusElement = screen.getByTestId('connection-status');
+    expect(statusElement).toHaveClass('cursor-pointer');
   });
 });
