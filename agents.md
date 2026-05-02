@@ -69,7 +69,7 @@
 31. ✅ 测试构建（验证构建输出）
 
 #### Phase 8: 测试和验证 (Tasks 32-33)
-32. ✅ 运行所有测试（62个测试全部通过）
+32. ✅ 运行所有测试（64个测试全部通过）
 33. ✅ 手动功能测试（创建测试清单并执行）
 
 #### Phase 9: 文档编写 (Tasks 34-37)
@@ -95,12 +95,44 @@
   - `"page": "options.html"`（之前是 `"dist/options.html"`）
 - **提交：** `fix: remove dist/ prefix from manifest.json paths for correct extension structure`
 
+#### 修复3: ConnectionContext 消息监听逻辑
+- **问题：** 点击"检查"按钮后，状态一直显示"未知"，即使 Trilium 已经启动
+- **根因：** React 版本的 popup 没有监听来自 background 的 `trilium-search-status` 消息
+- **影响：** 用户无法知道 Trilium 是否真的连接成功
+- **解决方案：** 在 `ConnectionContext` 中添加消息监听逻辑
+- **实现细节：**
+  - 使用 `useMessage` hook 的 `onMessage` 方法监听消息
+  - 使用 `useEffect` 在组件挂载时设置监听器
+  - 初始化时发送 `send-trilium-search-status` 请求当前状态
+  - 处理所有状态类型：`not-found`、`version-mismatch`、`found-desktop`、`found-server`
+- **业务逻辑时序图：**
+  ```
+  用户打开 Popup
+      ↓
+  ConnectionContext 挂载
+      ↓
+  发送 send-trilium-search-status 消息
+      ↓
+  Background 接收消息
+      ↓
+  Background 调用 sendTriliumSearchStatusToPopup()
+      ↓
+  发送 trilium-search-status 消息
+      ↓
+  ConnectionContext 接收消息
+      ↓
+  更新连接状态
+      ↓
+  UI 显示正确的连接状态
+  ```
+- **提交：** `fix: add message listener to ConnectionContext for real-time status updates`
+
 ### 📊 最终成果
 
 #### 测试结果
 - **测试文件数：** 19个
-- **测试用例数：** 62个
-- **通过率：** 100%（62/62）
+- **测试用例数：** 64个
+- **通过率：** 100%（64/64）
 - **失败率：** 0%
 
 #### 构建结果
@@ -199,7 +231,7 @@ npm test
 - ✅ **完整的 TDD 开发流程** - 每个组件都有测试
 - ✅ **现代技术栈** - React 18 + Vite + Tailwind CSS
 - ✅ **完整的文档体系** - README、架构文档、组件文档、开发指南
-- ✅ **代码质量高** - 62个测试全部通过
+- ✅ **代码质量高** - 64个测试全部通过
 - ✅ **功能完整可靠** - 所有功能正常工作
 - ✅ **构建流程完善** - dist 目录是完整的插件包
 
@@ -523,6 +555,152 @@ test: 测试相关描述
 - ✅ 定期进行代码审查
 - ✅ 保持文档的更新
 - ✅ 及时提交代码
+
+### 🔍 关键实现案例：ConnectionContext 消息监听逻辑
+
+#### 问题背景
+在 React 迁移过程中，发现点击"检查"按钮后，连接状态一直显示"未知"，即使 Trilium 已经启动。经过分析，发现问题的根本原因是：
+
+**React 版本的 popup 没有监听来自 background 的 `trilium-search-status` 消息**
+
+#### 解决方案选择
+在讨论解决方案时，提出了两种方案：
+
+**方案 A：在 PopupContainer 中添加消息监听**
+- 优点：快速修复，改动小
+- 缺点：职责不清晰，状态管理逻辑分散
+
+**方案 B：在 ConnectionContext 中添加消息监听（最终选择）**
+- 优点：
+  - 职责分离：ConnectionContext 专门管理连接状态，应该负责监听和更新状态
+  - 可复用性：其他组件（如 options 页面）也可以使用相同的逻辑
+  - 单一数据源：状态更新逻辑集中在一个地方，更容易维护
+- 缺点：需要修改 Context 的实现
+
+#### 实现细节
+
+**1. 导入必要的依赖**
+```javascript
+import { createContext, useContext, useState, useEffect } from 'react';
+import { useMessage } from '../hooks/useMessage';
+```
+
+**2. 在 ConnectionProvider 中添加消息监听逻辑**
+```javascript
+const { sendMessage, onMessage } = useMessage();
+
+useEffect(() => {
+  const unsubscribe = onMessage((request) => {
+    if (request.name === 'trilium-search-status') {
+      const { triliumSearch } = request;
+
+      if (triliumSearch.status === 'not-found') {
+        setConnectionStatus('not-found');
+      } else if (triliumSearch.status === 'version-mismatch') {
+        setConnectionStatus('version-mismatch');
+      } else if (triliumSearch.status === 'found-desktop') {
+        setConnectionStatus('found-desktop', { port: triliumSearch.port, url: triliumSearch.url });
+      } else if (triliumSearch.status === 'found-server') {
+        setConnectionStatus('found-server', { url: triliumSearch.url });
+      }
+    }
+  });
+
+  sendMessage({ name: 'send-trilium-search-status' });
+
+  return unsubscribe;
+}, []);
+```
+
+**3. 更新测试文件**
+```javascript
+beforeEach(() => {
+  global.browser = {
+    runtime: {
+      sendMessage: vi.fn().mockResolvedValue({}),
+      onMessage: {
+        addListener: vi.fn(),
+        removeListener: vi.fn()
+      }
+    }
+  };
+});
+```
+
+#### 业务逻辑时序图
+
+```
+用户打开 Popup
+    ↓
+ConnectionContext 挂载
+    ↓
+发送 send-trilium-search-status 消息
+    ↓
+Background 接收消息
+    ↓
+Background 调用 sendTriliumSearchStatusToPopup()
+    ↓
+发送 trilium-search-status 消息
+    ↓
+ConnectionContext 接收消息
+    ↓
+更新连接状态
+    ↓
+UI 显示正确的连接状态
+```
+
+#### 关键设计决策
+
+**1. 为什么选择在 ConnectionContext 中实现？**
+- **单一职责原则：** ConnectionContext 的职责就是管理连接状态
+- **关注点分离：** UI 组件不需要关心消息监听的细节
+- **可维护性：** 状态管理逻辑集中在一个地方
+
+**2. 为什么使用 useEffect？**
+- **生命周期管理：** 需要在组件挂载时设置监听器
+- **清理机制：** 组件卸载时自动移除监听器，避免内存泄漏
+- **依赖管理：** 空依赖数组确保只在挂载时执行一次
+
+**3. 为什么初始化时发送消息？**
+- **即时反馈：** 用户打开 popup 时立即看到当前状态
+- **避免延迟：** 不需要等待用户点击"检查"按钮
+- **用户体验：** 提供更好的用户体验
+
+#### 测试策略
+
+**1. 单元测试**
+- 测试 ConnectionContext 的默认状态
+- 测试状态更新功能
+- Mock browser API 避免依赖真实环境
+
+**2. 集成测试**
+- 测试消息监听逻辑
+- 测试状态更新流程
+- 验证 UI 正确显示状态
+
+#### 经验总结
+
+**1. 浏览器扩展的消息通信机制**
+- Background script 和 popup 之间通过 `browser.runtime.sendMessage` 通信
+- 需要在接收方使用 `browser.runtime.onMessage.addListener` 监听消息
+- 消息是异步的，需要正确处理响应
+
+**2. React Context 的最佳实践**
+- Context 应该专注于状态管理
+- 使用自定义 Hook 封装 Context 的使用
+- 在 Provider 中处理副作用（如消息监听）
+
+**3. 测试的重要性**
+- Mock browser API 是测试浏览器扩展的关键
+- 测试应该覆盖所有状态类型
+- 测试应该验证消息监听和状态更新的完整流程
+
+#### 相关文件
+- **实现文件：** `src/contexts/ConnectionContext.jsx`
+- **测试文件：** `src/contexts/ConnectionContext.test.jsx`
+- **Hook 文件：** `src/hooks/useMessage.js`
+- **Background 文件：** `src/background/index.js`
+- **Facade 文件：** `trilium_server_facade.js`
 
 ---
 
