@@ -1,8 +1,20 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ConnectionProvider, useConnectionContext } from './ConnectionContext';
 
 describe('ConnectionContext', () => {
+  beforeEach(() => {
+    global.browser = {
+      runtime: {
+        sendMessage: vi.fn().mockResolvedValue({}),
+        onMessage: {
+          addListener: vi.fn(),
+          removeListener: vi.fn()
+        }
+      }
+    };
+  });
+
   it('should provide default connection status', () => {
     const wrapper = ({ children }) => <ConnectionProvider>{children}</ConnectionProvider>;
     const { result } = renderHook(() => useConnectionContext(), { wrapper });

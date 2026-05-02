@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
+import { useMessage } from '../hooks/useMessage';
 
 const ConnectionContext = createContext(null);
 
@@ -23,6 +24,30 @@ export const ConnectionProvider = ({ children }) => {
       }
     }
   };
+
+  const { sendMessage, onMessage } = useMessage();
+
+  useEffect(() => {
+    const unsubscribe = onMessage((request) => {
+      if (request.name === 'trilium-search-status') {
+        const { triliumSearch } = request;
+
+        if (triliumSearch.status === 'not-found') {
+          setConnectionStatus('not-found');
+        } else if (triliumSearch.status === 'version-mismatch') {
+          setConnectionStatus('version-mismatch');
+        } else if (triliumSearch.status === 'found-desktop') {
+          setConnectionStatus('found-desktop', { port: triliumSearch.port, url: triliumSearch.url });
+        } else if (triliumSearch.status === 'found-server') {
+          setConnectionStatus('found-server', { url: triliumSearch.url });
+        }
+      }
+    });
+
+    sendMessage({ name: 'send-trilium-search-status' });
+
+    return unsubscribe;
+  }, []);
 
   const value = {
     status,
