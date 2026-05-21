@@ -188,6 +188,44 @@ async function prepareMessageResponse(message) {
             throw error;
         }
     }
+    else if (message.name === "check-selection") {
+        const selection = window.getSelection();
+        return {
+            hasSelection: !!selection && !!selection.toString() && selection.toString().trim().length > 0
+        };
+    }
+    else if (message.name === "trilium-save-selection") {
+        try {
+            const selection = window.getSelection();
+            if (!selection || !selection.toString() || !selection.toString().trim()) {
+                throw new Error("No text selected");
+            }
+
+            await requireLib("utils.js");
+
+            const range = selection.getRangeAt(0);
+            const container = document.createElement('div');
+            container.appendChild(range.cloneContents());
+
+            makeLinksAbsolute(container);
+            const images = getImages(container);
+
+            const result = {
+                title: pageTitle() + ' (Selection)',
+                content: container.innerHTML,
+                text: selection.toString(),
+                images: images,
+                pageUrl: getPageLocationOrigin() + location.pathname + location.search,
+                clipType: 'selection'
+            };
+
+            console.log("Selection save completed successfully");
+            return result;
+        } catch (error) {
+            console.error("Error in trilium-save-selection:", error);
+            throw error;
+        }
+    }
     else {
         throw new Error('Unknown command: ' + JSON.stringify(message));
     }
@@ -258,3 +296,4 @@ async function requireLib(libPath) {
         }
     }
 }
+
