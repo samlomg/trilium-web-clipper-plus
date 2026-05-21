@@ -51,6 +51,12 @@ async function createContextMenus() {
       contexts: ["page"]
     });
 
+    browser.contextMenus.create({
+      id: "trilium-save-selection",
+      title: t("save_selection_context"),
+      contexts: ["selection"]
+    });
+
     console.log("Context menus created successfully");
   } catch (error) {
     console.error("Error creating context menus:", error);
@@ -163,10 +169,41 @@ async function saveWholePage() {
   }
 }
 
+async function saveSelection() {
+  try {
+    console.log("Starting saveSelection...");
+
+    const payload = await sendMessageToActiveTab({name: 'trilium-save-selection'});
+    console.log("Received selection payload from content script:", payload);
+
+    await postProcessImages(payload);
+    console.log("Images post-processed");
+
+    const resp = await getTriliumServerFacade().callService('POST', 'notes', payload);
+    console.log("Response from Trilium:", resp);
+
+    if (!resp) {
+      console.log("No response from Trilium server");
+      return;
+    }
+
+    await ensureI18nInitialized();
+    toast(t("selection_saved"), resp.noteId);
+    console.log("Selection save completed successfully");
+  } catch (error) {
+    console.error("Error in saveSelection:", error);
+    await ensureI18nInitialized();
+    toast(t("failed_to_save", {error: error.message}));
+  }
+}
+
 browser.contextMenus.onClicked.addListener(async function(info, tab) {
   try {
     if (info.menuItemId === 'trilium-save-page') {
       await saveWholePage();
+    }
+    else if (info.menuItemId === 'trilium-save-selection') {
+      await saveSelection();
     }
     else {
       console.log("Unrecognized menuItemId", info.menuItemId);
@@ -251,6 +288,14 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         getTriliumServerFacade().triggerSearchNoteByUrl(activeTab.url);
         sendResponse({success: true});
       }
+      else if (request.name === 'check-selection') {
+        const result = await sendMessageToActiveTab({name: 'check-selection'});
+        sendResponse({success: true, hasSelection: result.hasSelection});
+      }
+      else if (request.name === 'save-selection') {
+        const result = await saveSelection();
+        sendResponse({success: true, result: result});
+      }
       else {
         console.log("=== UNKNOWN COMMAND ===");
         console.log("Request name:", request.name);
@@ -264,3 +309,4 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   return true;
 });
+
