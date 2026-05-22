@@ -289,8 +289,12 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({success: true});
       }
       else if (request.name === 'check-selection') {
-        const result = await sendMessageToActiveTab({name: 'check-selection'});
-        sendResponse({success: true, hasSelection: result.hasSelection});
+        try {
+          const result = await sendMessageToActiveTab({name: 'check-selection'});
+          sendResponse({success: true, hasSelection: result.hasSelection});
+        } catch (e) {
+          sendResponse({success: true, hasSelection: false});
+        }
       }
       else if (request.name === 'save-selection') {
         const result = await saveSelection();
