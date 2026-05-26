@@ -15,6 +15,8 @@ async function ensureI18nInitialized() {
 browser.commands.onCommand.addListener(async function (command) {
   if (command === "saveWholePage") {
     await saveWholePage();
+  } else if (command === "saveSelection") {
+    await saveSelection();
   } else {
     console.log("Unrecognized command", command);
   }
@@ -84,13 +86,13 @@ async function getActiveTab() {
 async function sendMessageToActiveTab(message) {
   const activeTab = await getActiveTab();
   if (!activeTab) {
-    throw new Error("No active tab.");
+    return null;
   }
   try {
     return await browser.tabs.sendMessage(activeTab.id, message);
   }
   catch (e) {
-    throw e;
+    return null;
   }
 }
 
@@ -146,6 +148,10 @@ async function saveWholePage() {
     console.log("Starting saveWholePage...");
 
     const payload = await sendMessageToActiveTab({name: 'trilium-save-page'});
+    if (!payload) {
+      console.log("Content script not available on this page");
+      return;
+    }
     console.log("Received payload from content script:", payload);
 
     await postProcessImages(payload);
@@ -156,6 +162,8 @@ async function saveWholePage() {
 
     if (!resp) {
       console.log("No response from Trilium server");
+      await ensureI18nInitialized();
+      toast(t("failed_to_save", {error: "Trilium server not reachable"}));
       return;
     }
 
@@ -174,6 +182,10 @@ async function saveSelection() {
     console.log("Starting saveSelection...");
 
     const payload = await sendMessageToActiveTab({name: 'trilium-save-selection'});
+    if (!payload) {
+      console.log("Content script not available on this page");
+      return;
+    }
     console.log("Received selection payload from content script:", payload);
 
     await postProcessImages(payload);
@@ -184,6 +196,8 @@ async function saveSelection() {
 
     if (!resp) {
       console.log("No response from Trilium server");
+      await ensureI18nInitialized();
+      toast(t("failed_to_save", {error: "Trilium server not reachable"}));
       return;
     }
 
@@ -214,10 +228,6 @@ browser.contextMenus.onClicked.addListener(async function(info, tab) {
     toast(t("failed_to_save", {error: error.message}) || "Failed to save: " + error.message);
   }
 });
-
-if (browser.runtime.onMessage.hasListeners()) {
-  browser.runtime.onMessage.removeListener();
-}
 
 browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log("=== BACKGROUND MESSAGE HANDLER ===");
@@ -289,12 +299,8 @@ browser.runtime.onMessage.addListener((request, sender, sendResponse) => {
         sendResponse({success: true});
       }
       else if (request.name === 'check-selection') {
-        try {
-          const result = await sendMessageToActiveTab({name: 'check-selection'});
-          sendResponse({success: true, hasSelection: result.hasSelection});
-        } catch (e) {
-          sendResponse({success: true, hasSelection: false});
-        }
+        const result = await sendMessageToActiveTab({name: 'check-selection'});
+        sendResponse({success: true, hasSelection: result ? result.hasSelection : false});
       }
       else if (request.name === 'save-selection') {
         const result = await saveSelection();

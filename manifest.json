@@ -55,6 +55,12 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       }
+    },
+    "saveSelection": {
+      "description": "Save selection to Trilium",
+      "suggested_key": {
+        "default": "Ctrl+Shift+S"
+      }
     }
   },
   "web_accessible_resources": [

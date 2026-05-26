@@ -13,8 +13,8 @@ const assetsToCopy = [
   { src: 'src/lib', dest: 'dist/lib' },
   { src: 'src/i18n', dest: 'dist/i18n' },
   { src: 'icons', dest: 'dist/icons' },
-  { src: 'trilium_server_facade.js', dest: 'dist/trilium_server_facade.js' },
-  { src: 'utils.js', dest: 'dist/utils.js' }
+  { src: 'src/trilium_server_facade.js', dest: 'dist/trilium_server_facade.js' },
+  { src: 'src/utils.js', dest: 'dist/utils.js' }
 ];
 
 function copyDirectory(src, dest) {
@@ -30,6 +30,8 @@ function copyDirectory(src, dest) {
 
     if (entry.isDirectory()) {
       copyDirectory(srcPath, destPath);
+    } else if (entry.name === 'README.md' || entry.name === '.gitkeep') {
+      continue;
     } else {
       fs.copyFileSync(srcPath, destPath);
     }

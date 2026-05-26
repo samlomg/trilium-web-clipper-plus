@@ -265,30 +265,10 @@ async function requireLib(libPath) {
                     return;
                 }
             } catch (bgError) {
-                console.log(`Background script method failed for ${libPath}, trying direct injection:`, bgError);
+                console.error(`Background script method failed for ${libPath}:`, bgError);
             }
 
-            const script = document.createElement('script');
-            script.src = browser.runtime.getURL(libPath);
-
-            return new Promise((resolve, reject) => {
-                script.onload = () => {
-                    loadedLibs.push(libPath);
-                    console.log(`Successfully loaded library via direct injection: ${libPath}`);
-                    document.head.removeChild(script);
-                    resolve();
-                };
-
-                script.onerror = (error) => {
-                    console.error(`Failed to load library via direct injection: ${libPath}`, error);
-                    if (document.head.contains(script)) {
-                        document.head.removeChild(script);
-                    }
-                    reject(new Error(`Failed to load ${libPath}`));
-                };
-
-                document.head.appendChild(script);
-            });
+            throw new Error(`Failed to load ${libPath}: background injection did not succeed`);
 
         } catch (error) {
             console.error(`Failed to load library ${libPath}:`, error);

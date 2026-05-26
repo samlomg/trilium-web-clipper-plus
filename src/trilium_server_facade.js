@@ -198,20 +198,13 @@ class TriliumServerFacade {
 
             return await response.json();
         } catch (e) {
-            console.log("Sending request to trilium failed", e);
+            console.error("Failed to contact Trilium server:", e);
 
-            // Load i18n for error messages
-            if (typeof initI18n !== 'undefined') {
-                try {
-                    await initI18n();
-                    toast(t('trilium_connection_failed'));
-                } catch (i18nError) {
-                    // Fallback to English if i18n fails
-                    toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
-                }
-            } else {
-                // Fallback to English if i18n is not available
-                toast('Your request failed because we could not contact Trilium instance. Please make sure Trilium is running and is accessible.');
+            try {
+                await initI18n();
+                toast(t('trilium_connection_failed'));
+            } catch (i18nError) {
+                console.error("Failed to show connection error toast:", i18nError);
             }
 
             return null;
